@@ -1,7 +1,7 @@
 /* Everything the staff admin reads and changes. A port of the monolith's admin actions: the rules
    (one confirmation per day at a time, one "Most chosen" package, photos in use can't be deleted,
    site text checked against its schema) are unchanged. Every route runs behind requireAdmin. */
-import { and, asc, count, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, lte, ne, notLike, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
@@ -11,6 +11,7 @@ import { contentKeys, contentSchemas, defaultContent, type ContentKey } from "..
 import { ISO_MONTH, isRealDate, monthRange, todayInAddis } from "../lib/dates";
 import { log } from "../lib/logger";
 import { bookingLine, TEXT_TOKENS } from "../lib/packages";
+import { SPAM_PREFIX } from "../services/bookings";
 import { refreshWebsite } from "../services/revalidate";
 import { deleteImage, ImageError, MAX_UPLOAD_BYTES, mediaUrl, saveImage } from "../services/storage";
 
@@ -99,7 +100,8 @@ export const adminRoutes = new Hono<AdminEnv>()
     const today = todayInAddis();
     const confirmedAhead = and(eq(schema.bookings.status, "confirmed"), gte(schema.bookings.weddingDate, today));
     const [[{ n: newCount }], [{ n: upcomingCount }], [next]] = await Promise.all([
-      db.select({ n: count() }).from(schema.bookings).where(eq(schema.bookings.status, "new")),
+      // Flagged spam-trap bookings stay in the list but don't make the red count (a bot could inflate it).
+      db.select({ n: count() }).from(schema.bookings).where(and(eq(schema.bookings.status, "new"), notLike(schema.bookings.adminNotes, `${SPAM_PREFIX}%`))),
       db.select({ n: count() }).from(schema.bookings).where(confirmedAhead),
       db.select({ day: schema.bookings.weddingDate }).from(schema.bookings).where(confirmedAhead).orderBy(asc(schema.bookings.weddingDate)).limit(1),
     ]);

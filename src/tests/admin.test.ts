@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { createApp } from "../app";
+import { SPAM_NOTE } from "../services/bookings";
 import { db, schema, sql } from "../db";
 import { hashPassword } from "../lib/auth";
 import { drainBackground } from "../lib/background";
@@ -133,6 +134,9 @@ describe("bookings and calendar", () => {
     expect(full.status).toBe(409);
     expect((await body(full)).message).toMatch(/as many confirmed weddings/);
 
+    // a flagged spam-trap booking is listed but not counted in the red badge
+    const spam = await book("Bot");
+    await db.update(schema.bookings).set({ adminNotes: SPAM_NOTE }).where(eq(schema.bookings.id, spam.id));
     const summary = await body(await call("/v1/admin/summary", { cookie }));
     expect(summary).toMatchObject({ newCount: 1, upcomingCount: 1, nextWedding: day });
     const [saved] = await db.select().from(schema.bookings).where(eq(schema.bookings.id, a.id));

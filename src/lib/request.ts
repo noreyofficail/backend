@@ -52,3 +52,23 @@ export function ipBucket(ip: string): string {
   }
   return n.slice(0, 4).map((g) => g.toString(16)).join(":") + "::/64";
 }
+
+/**
+ * An address shortened for the logs (196.188.x.x, 2a0d:5600::/32), and whether it is a private
+ * one. Private means a proxy's own address: the visitor's real one was lost on the way, so every
+ * visitor would share one rate limit.
+ */
+export function describeIp(ip: string): { masked: string; kind: "public" | "private" | "unknown" } {
+  const v4 = ip.match(/^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    const priv = a === 0 || a === 10 || a === 127 || (a === 198 && (b === 18 || b === 19)) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254);
+    return { masked: `${a}.${b}.x.x`, kind: priv ? "private" : "public" };
+  }
+  if (ip.includes(":")) {
+    const first = ip.split(":")[0].toLowerCase();
+    const priv = /^f[cd]/.test(first) || /^fe[89ab]/.test(first) || ip.startsWith("0:0:0:0::");
+    return { masked: ip.split(":").slice(0, 2).join(":") + "::/32", kind: priv ? "private" : "public" };
+  }
+  return { masked: ip, kind: "unknown" };
+}

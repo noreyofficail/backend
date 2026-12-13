@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { cleanIp, clientIp, ipBucket } from "../lib/request";
+import { cleanIp, clientIp, describeIp, ipBucket } from "../lib/request";
 
 test("ipBucket keeps IPv4 and groups IPv6 by its /64 network", () => {
   assert.equal(ipBucket("196.188.10.20"), "196.188.10.20");
@@ -43,4 +43,16 @@ test("clientIp reads hops from the right, and never falls back to a header the c
   assert.equal(clientIp(h(undefined, { "x-real-ip": "1.1.1.1" }), 1), "unknown");
   assert.equal(clientIp(h("garbage"), 1), "unknown");
   assert.equal(clientIp(h("5.6.7.8"), 0), "unknown");
+});
+
+test("describeIp shortens addresses for the logs and spots proxies' private ones", () => {
+  assert.deepEqual(describeIp("196.188.10.20"), { masked: "196.188.x.x", kind: "public" });
+  assert.deepEqual(describeIp("10.42.3.7"), { masked: "10.42.x.x", kind: "private" });
+  assert.deepEqual(describeIp("172.20.0.1"), { masked: "172.20.x.x", kind: "private" });
+  assert.deepEqual(describeIp("100.64.1.1"), { masked: "100.64.x.x", kind: "private" });
+  assert.deepEqual(describeIp("2a0d:5600:24:abcd::/64"), { masked: "2a0d:5600::/32", kind: "public" });
+  assert.deepEqual(describeIp("fd00:1:2:3::/64"), { masked: "fd00:1::/32", kind: "private" });
+  assert.deepEqual(describeIp("febf:1:2:3::/64"), { masked: "febf:1::/32", kind: "private" });
+  assert.deepEqual(describeIp("198.18.0.1"), { masked: "198.18.x.x", kind: "private" });
+  assert.deepEqual(describeIp("unknown"), { masked: "unknown", kind: "unknown" });
 });

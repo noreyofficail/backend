@@ -25,18 +25,34 @@ export const bookingInput = z.object({
   who: z.string().max(1000).transform(multiLine).default(""),
   role: z.enum(["couple", "family", "planner"]),
   name: z.string().max(80).transform(oneLine).pipe(z.string().min(2, "Please tell us your name.")),
+  // A number copied from WhatsApp or the contacts app can carry invisible direction marks
+  // (U+202A…U+202C, U+200E) and typographic dashes; they are dropped or made plain first.
   phone: z
     .string()
-    .trim()
-    .max(30)
-    .regex(/^[+\d\s().-]+$/, "Use digits only, for example +251 9…")
-    .refine((p) => {
-      const n = p.replace(/\D/g, "").length;
-      return n >= 9 && n <= 15;
-    }, "That phone number looks too short or too long."),
+    .max(60)
+    .transform(cleanPhone)
+    .pipe(
+      z
+        .string()
+        .max(30)
+        .regex(/^[+\d\s().-]+$/, "Use digits only, for example +251 9…")
+        .refine((p) => {
+          const n = p.replace(/\D/g, "").length;
+          return n >= 9 && n <= 15;
+        }, "That phone number looks too short or too long."),
+    ),
   // Honeypot: hidden from people, so anything typed here came from a bot.
   website: z.string().max(200).default(""),
 });
+/** Starts the private note on a booking whose hidden spam-trap field was filled. The admin
+    recognises flagged bookings by it (admin/src/pages/Bookings.tsx), and the red count skips them. */
+export const SPAM_NOTE = "Possible spam: the hidden spam-trap field was filled (a bot, or the phone's autofill). Check before replying.";
+export const SPAM_PREFIX = "Possible spam";
+
+/** Invisible formatting characters removed, dashes made plain, spaces at the ends trimmed. */
+export function cleanPhone(p: string): string {
+  return p.replace(/\p{Cf}/gu, "").replace(/[\u2010-\u2015\u2212]/g, "-").trim();
+}
 export type BookingInput = z.infer<typeof bookingInput>;
 
 const REF_CHARS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; // no 0/O, 1/I/L
@@ -71,7 +87,8 @@ export async function isDayAvailable(day: string): Promise<boolean> {
 export type CreatedBooking = typeof schema.bookings.$inferSelect;
 
 /** Saves a request, or says why it cannot: the day was taken, or the package is no longer offered. */
-export async function createBooking(input: BookingInput): Promise<CreatedBooking | "date_taken" | "package_gone"> {
+/** `note` goes into the private notes (a booking that tripped the spam trap); such bookings get no alerts. */
+export async function createBooking(input: BookingInput, opts: { note?: string; skipAlerts?: boolean } = {}): Promise<CreatedBooking | "date_taken" | "package_gone"> {
   if (input.date && !(await isDayAvailable(input.date))) return "date_taken";
 
   const pkg = input.package
@@ -94,7 +111,8 @@ export async function createBooking(input: BookingInput): Promise<CreatedBooking
         role: input.role,
         name: input.name,
         phone: input.phone,
-        alerts: { email: "pending", telegram: "pending" },
+        adminNotes: opts.note ?? "",
+        alerts: opts.skipAlerts ? { email: "skipped", telegram: "skipped" } : { email: "pending", telegram: "pending" },
       })
       .onConflictDoNothing({ target: schema.bookings.ref })
       .returning();

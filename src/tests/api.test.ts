@@ -107,12 +107,38 @@ describe("bookings", () => {
     expect((await body(again)).error).toBe("date_taken");
   });
 
-  test("the hidden field: a bot is thanked and nothing is saved", async () => {
-    const before = (await db.select().from(schema.bookings)).length;
-    const r = await book(form({ website: "http://spam" }));
+  test("the hidden field: kept for Yeron to judge, marked, without alerts (phones' autofill fills it too)", async () => {
+    const r = await book(form({ website: "http://spam", name: "Autofilled" }));
     expect(r.status).toBe(201);
-    expect((await body(r)).ref).toBe("NR-THANKS");
-    expect((await db.select().from(schema.bookings)).length).toBe(before);
+    const { ref } = await body(r);
+    expect(ref).toMatch(/^NR-[2-9A-Z]{5}$/);
+    const [saved] = await db.select().from(schema.bookings).where(eq(schema.bookings.ref, ref));
+    expect(saved).toMatchObject({ name: "Autofilled", status: "new", alerts: { email: "skipped", telegram: "skipped" } });
+    expect(saved.adminNotes).toMatch(/Possible spam/);
+  });
+
+  test("the hidden field has its own limit: a bot never uses up a real visitor's turns", async () => {
+    const ip = "196.188.7.7";
+    for (let i = 0; i < 5; i++) expect((await book(form({ date: null, website: "x" }), fromVisitor(ip))).status).toBe(201);
+    expect((await book(form({ date: null, website: "x" }), fromVisitor(ip))).status).toBe(429);
+    expect((await book(form({ date: null }), fromVisitor(ip))).status).toBe(201);
+  });
+
+  test("at most 20 spam-trap bookings an hour from everyone together; past that the visitor is told it failed", async () => {
+    const codes: number[] = [];
+    for (let i = 0; i < 25; i++) codes.push((await book(form({ date: null, website: "x" }), fromVisitor(`196.189.0.${i}`))).status);
+    expect(codes.filter((c) => c === 201).length).toBeLessThanOrEqual(20);
+    expect(codes.at(-1)).toBe(429);
+    // real visitors are not affected by the cap
+    expect((await book(form({ date: null }), fromVisitor("196.189.1.1"))).status).toBe(201);
+  });
+
+  test("a number pasted from WhatsApp (invisible direction marks, typographic dashes) is accepted and saved clean", async () => {
+    const r = await book(form({ phone: "\u202A+251 91\u2011234\u20135678\u202C\u200E" }));
+    expect(r.status).toBe(201);
+    const [saved] = await db.select().from(schema.bookings).where(eq(schema.bookings.ref, (await body(r)).ref));
+    expect(saved.phone).toBe("+251 91-234-5678");
+    expect((await book(form({ phone: "call me +251 91" }))).status).toBe(400);
   });
 
   test("a browser on another site is refused", async () => {
