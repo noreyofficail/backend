@@ -1,0 +1,38 @@
+# Local development services, standing in for AletCloud managed PostgreSQL and object storage.
+#   docker compose up -d --wait
+name: norey
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: norey
+      POSTGRES_PASSWORD: norey
+      POSTGRES_DB: norey
+    ports:
+      - "127.0.0.1:5436:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U norey -d norey"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # S3-compatible object storage (RustFS). The bucket is created by `npm run storage:setup`.
+  s3:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: norey
+      RUSTFS_SECRET_KEY: norey-dev-secret
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "127.0.0.1:9030:9000"
+      - "127.0.0.1:9031:9001"
+    volumes:
+      - s3data:/data
+
+volumes:
+  pgdata:
+  s3data:
