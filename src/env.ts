@@ -12,6 +12,9 @@ const optional = z
   .transform((v) => (v ? v : undefined));
 
 const origin = z.url().transform((v) => v.replace(/\/+$/, ""));
+/** An origin that may be left empty (the feature that needs it stays off). */
+const optionalOrigin = z.preprocess((v) => (v === "" ? undefined : v), origin.optional());
+const optionalUrl = z.preprocess((v) => (v === "" ? undefined : v), z.url().optional());
 
 const bool = (fallback: "true" | "false") =>
   z
@@ -51,6 +54,18 @@ const schema = z.object({
    * not sent by the website, the client address is read that many entries from the right.
    */
   TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
+
+  /**
+   * The staff admin: the only browser origin allowed to sign in and change anything. Leave empty
+   * to keep every admin endpoint closed.
+   */
+  ADMIN_URL: optionalOrigin,
+  /** The website's refresh endpoint (POST, Bearer REVALIDATE_SECRET), called after admin changes. */
+  WEB_REVALIDATE_URL: optionalUrl,
+  REVALIDATE_SECRET: optional,
+  /** First deploy: creates this admin account when there is none (SEED_ON_START=true). */
+  SEED_ADMIN_EMAIL: optional,
+  SEED_ADMIN_PASSWORD: optional,
 
   /** Booking alerts by email. Leave SMTP_HOST or BOOKING_ALERT_TO empty to switch email off. */
   SMTP_HOST: optional,

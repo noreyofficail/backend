@@ -19,11 +19,13 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
     "storage:setup": "tsx scripts/setup-storage.ts",
-    "setup": "docker compose up -d --wait && npm run db:migrate && npm run storage:setup && npm run db:seed"
+    "setup": "docker compose up -d --wait && npm run db:migrate && npm run storage:setup && npm run db:seed",
+    "admin:create": "tsx scripts/create-admin.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1189.0",
     "@hono/node-server": "^2.1.11",
+    "@node-rs/argon2": "^2.2.2",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.26",
     "nodemailer": "^10.6.6",

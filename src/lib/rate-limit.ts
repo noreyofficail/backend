@@ -17,3 +17,8 @@ export async function hit(key: string, limit: number, windowSeconds: number): Pr
   if (Math.random() < 0.02) await db.execute(sql`delete from rate_limits where reset_at < now() - interval '1 day'`);
   return Number(rows[0]?.count ?? 0) <= limit;
 }
+
+/** Forgets a key's hits (after a successful sign-in). */
+export async function clearHits(key: string): Promise<void> {
+  await db.execute(sql`delete from rate_limits where key = ${key}`);
+}

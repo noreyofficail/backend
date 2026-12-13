@@ -22,6 +22,9 @@ export default defineConfig({
       S3_SECRET_ACCESS_KEY: "norey-dev-secret",
       S3_PUBLIC_URL: "http://127.0.0.1:9030/norey-test",
       WEB_PROXY_SECRET: "test-proxy-secret-test-proxy-secret",
+      ADMIN_URL: "http://127.0.0.1:3400",
+      WEB_REVALIDATE_URL: "",
+      SEED_ADMIN_EMAIL: "",
       // keep the developer's own .env (and its mail settings) out of the tests
       SMTP_HOST: "",
       TELEGRAM_BOT_TOKEN: "",

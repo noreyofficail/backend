@@ -6,9 +6,10 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { db, schema, sql } from "../src/db";
 import { contentKeys, contentSchemas, defaultContent } from "../src/lib/content";
+import { hashPassword, MAX_PASSWORD, MIN_PASSWORD } from "../src/lib/auth";
 import { saveImage } from "../src/services/storage";
 
 // Works from source (scripts/) and from the bundle (dist/scripts/): seed/ sits next to package.json.
@@ -78,6 +79,22 @@ async function readCredits(): Promise<Record<string, string>> {
   return out;
 }
 
+/**
+ * The first admin account, from SEED_ADMIN_EMAIL + SEED_ADMIN_PASSWORD, only while there is none
+ * (later runs never touch an existing account or its password).
+ */
+async function seedAdmin() {
+  const email = (process.env.SEED_ADMIN_EMAIL ?? "").trim().toLowerCase();
+  const password = process.env.SEED_ADMIN_PASSWORD ?? "";
+  if (!email || !password) return;
+  const [{ n }] = await db.select({ n: count() }).from(schema.adminUsers);
+  if (n > 0) return;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("SEED_ADMIN_EMAIL is not an email address");
+  if (password.length < MIN_PASSWORD || password.length > MAX_PASSWORD) throw new Error(`SEED_ADMIN_PASSWORD must be ${MIN_PASSWORD} to ${MAX_PASSWORD} characters`);
+  await db.insert(schema.adminUsers).values({ email, passwordHash: await hashPassword(password) });
+  console.log("admin", email);
+}
+
 async function main() {
   try {
     const credits = await readCredits();
@@ -113,6 +130,7 @@ async function main() {
       const res = await db.insert(schema.content).values({ key, value }).onConflictDoNothing().returning({ key: schema.content.key });
       if (res.length) console.log("text", key);
     }
+    await seedAdmin();
     console.log("seed done");
   } finally {
     await sql.end();

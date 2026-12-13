@@ -1,6 +1,6 @@
 # Norey API
 
-The backend of the Norey Wedding Podcast website: site text, packages, photos, the booking calendar and booking requests. The public website ([noreyweb](https://github.com/noreyofficail/noreyweb)) reads everything from here; an admin will follow.
+The backend of the Norey Wedding Podcast website: site text, packages, photos, the booking calendar and booking requests. The public website ([noreyweb](https://github.com/noreyofficail/noreyweb)) reads everything from here, and the admin ([admin](https://github.com/noreyofficail/admin)) edits it through the `/v1/auth` and `/v1/admin` routes.
 
 Stack: Node 22+, Hono, PostgreSQL (Drizzle), S3-compatible storage for photos, nodemailer for booking alerts.
 
@@ -12,6 +12,8 @@ Stack: Node 22+, Hono, PostgreSQL (Drizzle), S3-compatible storage for photos, n
 | `GET /v1/site` | Site text, photos and active packages |
 | `GET /v1/availability?month=YYYY-MM` | Days that can't be requested (no names or details) |
 | `POST /v1/bookings` | A booking request. It is limited to 5 an hour per visitor and alerts by email/Telegram |
+| `/v1/auth/*` | Admin sign-in, sign-out, `me` and password change. A session cookie; only from `ADMIN_URL` |
+| `/v1/admin/*` | Bookings, calendar, packages, photos and site text for the admin. Signed-in only; changes only from `ADMIN_URL` |
 
 ## Local development
 

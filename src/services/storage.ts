@@ -84,3 +84,8 @@ async function deleteKeys(keys: string[]) {
   if (!keys.length) return;
   await s3.send(new DeleteObjectsCommand({ Bucket: env.S3_BUCKET, Delete: { Objects: keys.map((Key) => ({ Key })) } }));
 }
+
+/** Removes every stored size of one photo from the bucket. */
+export async function deleteImage(variants: { key: string }[]): Promise<void> {
+  await deleteKeys(variants.map((v) => v.key).filter(isValidKey));
+}

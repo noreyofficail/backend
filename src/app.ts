@@ -7,6 +7,8 @@ import { secureHeaders } from "hono/secure-headers";
 import { db } from "./db";
 import { env } from "./env";
 import { log } from "./lib/logger";
+import { adminRoutes } from "./routes/admin";
+import { authRoutes } from "./routes/auth";
 import { publicRoutes } from "./routes/public";
 
 /**
@@ -16,6 +18,8 @@ import { publicRoutes } from "./routes/public";
  *   /v1/site         site text, packages and photos for the website
  *   /v1/availability days that cannot be requested
  *   /v1/bookings     booking requests from the website's form
+ *   /v1/auth/*       staff sign-in for the admin
+ *   /v1/admin/*      everything the admin reads and changes (signed-in staff only)
  */
 export function createApp() {
   const app = new Hono();
@@ -28,9 +32,16 @@ export function createApp() {
     log.info("request", { id: c.get("requestId"), method: c.req.method, path: c.req.path, status: c.res.status, ms: Math.round(performance.now() - start) });
   });
   app.use("*", secureHeaders({ crossOriginResourcePolicy: "same-site", xFrameOptions: "DENY" }));
-  // The website may call the public endpoints from the browser; nobody else.
-  app.use("*", cors({ origin: env.WEB_URL, allowMethods: ["GET", "POST", "OPTIONS"], allowHeaders: ["Content-Type"], maxAge: 600 }));
-  app.use("*", bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.json({ message: "Request too large." }, 413) }));
+  // Browsers may call the API only from the website and the admin. The admin's routes answer only
+  // the admin's pages, with cookies (its sign-in); the public routes answer the website, without.
+  // Otherwise a script on the website could read bookings with Yeron's cookie (same site).
+  const common = { allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], allowHeaders: ["Content-Type"], maxAge: 600 };
+  const adminCors = cors({ ...common, origin: (origin) => (env.ADMIN_URL && origin === env.ADMIN_URL ? origin : null), credentials: true });
+  const publicCors = cors({ ...common, origin: (origin) => (origin === env.WEB_URL ? origin : null) });
+  app.use("*", (c, next) => (/^\/v1\/(admin|auth)(\/|$)/.test(c.req.path) ? adminCors(c, next) : publicCors(c, next)));
+  // 64 KB for every request, except photo uploads, which have their own limit (routes/admin.ts).
+  const smallBodies = bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.json({ message: "Request too large." }, 413) });
+  app.use("*", (c, next) => (c.req.method === "POST" && c.req.path === "/v1/admin/photos" ? next() : smallBodies(c, next)));
 
   app.get("/health", async (c) => {
     try {
@@ -41,6 +52,8 @@ export function createApp() {
     }
   });
 
+  app.route("/v1/auth", authRoutes);
+  app.route("/v1/admin", adminRoutes);
   app.route("/v1", publicRoutes);
 
   app.notFound((c) => c.json({ message: "Not found." }, 404));

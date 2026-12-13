@@ -6,9 +6,9 @@ Each repo becomes its own AletCloud **app**. AletCloud builds the repo, runs it 
 |---|---|---|---|
 | `norey-api` | noreyofficail/backend | Web service | yes |
 | `noreyweb` | noreyofficail/noreyweb | Web service | yes |
-| `norey-admin` | noreyofficail/admin | Web service | later |
+| `norey-admin` | noreyofficail/admin | Web service | yes (its own project) |
 
-Until the admin is live, booking requests reach Yeron **by email** (step 3) and are kept in the database.
+Booking requests are kept in the database and shown in the admin (step 5). The email or Telegram alert (step 3) is how Yeron hears about a new one.
 
 **For every app:**
 - Route path: `/`.
@@ -28,7 +28,7 @@ openssl rand -hex 32
 ```
 
 - The first value is **WEB_PROXY_SECRET**. The API and the website must have the same value. The website's server uses it when it passes a visitor's booking to the API.
-- The second value is **REVALIDATE_SECRET**, for the website only. The admin will use it later to refresh the website after edits.
+- The second value is **REVALIDATE_SECRET**. The website and the API must have the same value. The API uses it to refresh the website after an edit in the admin.
 
 ## 1. Database and bucket
 
@@ -82,7 +82,7 @@ If the console only shows the address after the first deploy, deploy each app on
    - For Gmail, use an **app password** (Google Account → Security → App passwords), not the normal password.
    - **Ask AletCloud support first** whether apps may make outbound SMTP connections (ports 587 and 465). Many hosts block them to stop spam.
    - A booking is saved whether or not the email goes out. Each booking records `"email": "sent"`, `"failed"` or `"off"`.
-   - **Until the admin exists, these alerts are the only way anyone sees a booking.** If neither email nor Telegram is set, the API log says `booking alerts are off` at start. Don't open the site to the public until a test booking's alert has actually arrived.
+   - **Without an alert, a new booking only shows when someone opens the admin.** If neither email nor Telegram is set, the API log says `booking alerts are off` at start. Don't open the site to the public until a test booking's alert has actually arrived.
 
    **Recommended, Telegram as well:** it goes over HTTPS, so it still works if AletCloud blocks mail. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (a bot from @BotFather and the chat it should post to).
 
@@ -121,7 +121,7 @@ If the console only shows the address after the first deploy, deploy each app on
    - The 3D studio on the home page loads.
    - Book a test date through **Book your date**. The thank-you screen shows a reference like `NR-K7P4Q`, and the alert email arrives.
    - Check that each visitor gets their own limit. Choose "We haven't set a date yet" and send 5 more from your phone on wifi; the next one says to wait. Then switch the phone to mobile data and send one more. It must go through. If it also says to wait, everyone shares one limit: check that `WEB_PROXY_SECRET` is identical on both apps and `TRUSTED_PROXY_HOPS=1`.
-   - These are real bookings and alerts. Ignore them; they can be deleted once the admin exists.
+   - These are real bookings and alerts. Mark them **Cancelled** in the admin.
 
 **The calendar says "We couldn't check this month just now", or sending says "We could not send your request".** The website can't reach the API:
 - check `API_URL`, which needs `https://` and no trailing slash;
@@ -129,24 +129,60 @@ If the console only shows the address after the first deploy, deploy each app on
 
 **After a few bookings from different people, everyone gets "Too many requests from this connection".** `WEB_PROXY_SECRET` differs between the two apps. The API then can't tell visitors apart, so they all share one limit of 5 bookings an hour. Make the two values identical and redeploy both.
 
+## 5. Admin: `norey-admin`
+
+The admin is a separate app (its own AletCloud project, so its own address). It is only pages; everything it shows and saves goes through the API, which checks the sign-in on every request.
+
+1. **Create** `norey-admin` from the `noreyofficail/admin` repo, as a web service, and note its address (`<admin address>`).
+   - The build has the API and website addresses compiled in. Without `VITE_API_URL` / `VITE_WEB_URL` at build time it uses `https://norey-api.app.aletcloud.com` and `https://norey.app.aletcloud.com` (see `vite.config.ts`). AletCloud does not pass app variables to the build, so change those defaults in the repo if the addresses change.
+   - Health check path, if asked: `/healthz`.
+2. **API variables:** add these to `norey-api`, keeping everything already there:
+
+   ```
+   ADMIN_URL=<admin address>
+   WEB_REVALIDATE_URL=<website address>/api/revalidate
+   REVALIDATE_SECRET=<second secret, same as the website>
+   ```
+
+   - `ADMIN_URL` switches the admin on. The API only accepts sign-ins and changes from a page at exactly this address.
+   - Without `WEB_REVALIDATE_URL` and `REVALIDATE_SECRET`, edits are saved but the website keeps showing its cached copy.
+3. **Yeron's account.** For one deploy, also set:
+
+   ```
+   SEED_ON_START=true
+   SEED_ADMIN_EMAIL=<Yeron's email>
+   SEED_ADMIN_PASSWORD=<at least 12 characters>
+   ```
+
+   It only creates the account when there is no admin yet. After the deploy, set `SEED_ON_START=false`, delete `SEED_ADMIN_PASSWORD`, and redeploy. Yeron should then change the password under **Password** in the admin.
+4. **Check:**
+   - `<admin address>` opens the sign-in page.
+   - Signing in shows Bookings. A wrong password says "That email and password don't match"; ten wrong tries lock that connection for 15 minutes.
+   - Change a package's line and save. Reload the website's package page twice; the second load shows the change.
+
+**Sign-in says "This request did not come from the Norey admin".** `ADMIN_URL` on the API is not exactly the admin's address (scheme, no trailing slash).
+
+**Every page says "Can't reach the server".** The admin was built for a different API address than the API's real one. Check the build log line `[norey-admin] API …`.
+
 ## Releases
 
 - **Automatic deploys:** pushing to `main` on GitHub redeploys that app, if auto-deploy is on in the app settings. Otherwise press **Deploy**.
 - **Migrations:** they run automatically when the new API version starts.
 - **Rollback:** redeploy the previous commit from the app's deploy history.
-- **The website caches the API's data** until the admin asks it to refresh. After a refresh, the first visit still gets the old copy while the new one is fetched; the visits after it see the change. To refresh by hand:
+- **The website caches the API's data** until the API asks it to refresh, which it does after every save in the admin. After a refresh, the first visit still gets the old copy while the new one is fetched; the visits after it see the change. To refresh by hand:
 
   ```bash
   curl -X POST -H "Authorization: Bearer <second secret>" <website address>/api/revalidate
   ```
 
-## Later: domain and admin
+## Later: domain
 
 - **Domain:** in each app's settings, add the domain and create the DNS records AletCloud shows. If the domain goes through Cloudflare's proxy (orange cloud), set `TRUSTED_PROXY_HOPS=2` on both apps, or every visitor shares one booking limit. Then:
   - set `WEB_URL` on the API to the website's new address;
   - set `API_URL` on the website to the API's new address;
-  - redeploy both.
-- **Admin:** it will get its own section here when it is built. Until then, bookings are in the `bookings` table and in the alert emails.
+  - set `ADMIN_URL` and `WEB_REVALIDATE_URL` on the API to the new addresses;
+  - rebuild the admin with `VITE_API_URL` and `VITE_WEB_URL` set (its build has the old addresses compiled in);
+  - redeploy all three.
 
 ## Troubleshooting
 
