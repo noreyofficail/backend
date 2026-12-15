@@ -12,10 +12,10 @@ const url = z.union([z.literal(""), z.url({ protocol: /^https$/ })]);
 
 /** The captions over the 3D studio at the top of the home page, in the order the camera moves. */
 const HERO_SHOTS = [
-  { title: "Her mize goes first.", body: "We sit the bride's closest friend down and ask how it all began. She remembers everything." },
-  { title: "Then his mize tells it his way.", body: "Same story, from the other chair, with a few things she left out." },
-  { title: "Two chairs. Two mics. Right at your venue.", body: "We bring the studio to the wedding: lights, cameras and sound, set up beside the celebration." },
-  { title: "Yours to keep, in their words.", body: "An edited episode and short clips, ready to share with everyone who loves you." },
+  { title: "Untold stories behind the couple.", body: "The love stories, funny memories and unexpected moments, told by the people closest to you." },
+  { title: "Childhood stories and friendship moments.", body: "Fun, spontaneous and heartfelt conversations with the bride and groom's closest people." },
+  { title: "A unique podcast setup, at your venue.", body: "We bring a unique podcast setup to your wedding venue and invite the people who know you best to share their stories." },
+  { title: "Stories, beautifully kept.", body: "A beautifully edited wedding podcast episode capturing the most memorable conversations." },
 ];
 
 export const contentSchemas = {
@@ -30,6 +30,15 @@ export const contentSchemas = {
     intro: text(160).default("We record a podcast at your wedding, starring the people who love you most."),
     // one caption per camera move in the 3D studio; older saved text gets these defaults
     shots: z.array(z.object({ title: text(70), body: para(170) })).length(4, "Keep exactly four captions, one per shot").default(() => HERO_SHOTS.map((x) => ({ ...x }))),
+    photo,
+  }),
+  // home, after the 3D story: what Norey is, beside a photo
+  story: z.object({ eyebrow: text(40), title: text(90), body: para(400), more: para(400), photo }),
+  // home, after the packages: what it gives the couple and the guests, beside a photo
+  audiences: z.object({
+    eyebrow: text(40),
+    couple: z.object({ title: text(40), body: text(160) }),
+    guests: z.object({ title: text(40), body: text(160) }),
     photo,
   }),
   expand: z.object({ text: text(120), photo }),
@@ -104,69 +113,83 @@ export const formatPhone = (e164: string): string => {
 export const defaultContent = (pic: (file: string) => string | null): AllContent => ({
   site: {
     metaTitle: "Norey · Wedding Podcast by Yeron",
-    metaDescription: "A podcast recorded at your wedding, starring the people who love you. Addis Ababa.",
+    metaDescription: "A wedding beyond the wedding: a wedding podcast with the voices, memories and laughter of your favorite people. Addis Ababa.",
   },
-  hero: { title: "Norey Wedding Podcast", tag: "In their words.", intro: "We record a podcast at your wedding, starring the people who love you most.", shots: HERO_SHOTS.map((x) => ({ ...x })), photo: pic("podcast-couple-garden-table.jpg") },
-  expand: { text: "Your wedding, told by the people who love you.", photo: pic("guests-habesha-women-celebrating.jpg") },
+  hero: { title: "A Wedding Beyond the Wedding.", tag: "The art of wedding storytelling.", intro: "Every wedding holds stories worth telling. We bring together the voices, memories, laughter and emotions of your favorite people.", shots: HERO_SHOTS.map((x) => ({ ...x })), photo: pic("norey-podcast-cream-suit.jpg") },
+  story: {
+    eyebrow: "Our story",
+    title: "More than a celebration. A collection of stories.",
+    body: "A wedding is more than a beautiful ceremony, decorations and celebration. It's a collection of love stories, funny memories, unexpected moments and emotions shared by the people closest to the couple.",
+    more: "Norey creates a unique wedding podcast experience that brings these stories to life through fun, spontaneous and heartfelt conversations with the bride and groom's closest people.",
+    photo: pic("norey-podcast-two-women-white.jpg"),
+  },
+  audiences: {
+    eyebrow: "For couples & guests",
+    couple: { title: "For the couple", body: "It's a collection of memories and stories from their favorite people." },
+    guests: { title: "For guests", body: "It's an entertaining opportunity to take part in the celebration." },
+    photo: pic("norey-podcast-cream-suit.jpg"),
+  },
+  expand: { text: "Every wedding holds stories worth telling.", photo: pic("norey-podcast-four-guests.jpg") },
   voices: {
     items: [
-      { who: "Her sister", quote: "She called me at two in the morning to say she'd met him. I told her to go back to sleep.", photo: pic("candid-ethiopian-bride-getting-ready.jpg"), focus: "62% 22%" },
-      { who: "His best man", quote: "He practised the proposal on me. Twice. I said yes both times.", photo: pic("candid-groomsmen-laughing.jpg"), focus: "66% 18%" },
-      { who: "Her cousin", quote: "At eight years old she told me she'd never get married. I'm keeping this recording.", photo: pic("guests-habesha-women-laughing.jpg"), focus: "78% 40%" },
+      { who: "Her sister", quote: "She called me at two in the morning to say she'd met him. I told her to go back to sleep.", photo: pic("norey-podcast-gold-shawl.jpg"), focus: "28% 26%" },
+      { who: "His best man", quote: "He practised the proposal on me. Twice. I said yes both times.", photo: pic("norey-podcast-cream-suit.jpg"), focus: "30% 22%" },
+      { who: "Her cousin", quote: "At eight years old she told me she'd never get married. I'm keeping this recording.", photo: pic("norey-podcast-ponytail.jpg"), focus: "32% 24%" },
     ],
   },
-  claim: { first: "Photos keep how the day looked.", second: "Norey keeps what your people said." },
+  claim: { first: "A wedding is more than a celebration.", second: "It's a collection of stories." },
   people: {
     eyebrow: "Who sits down",
     title: "The people who know you best.",
-    sub: "You choose them. We bring the questions.",
+    sub: "The bride and groom's closest people. You choose them, we bring the questions.",
     cards: [
-      { who: "Her sister", question: "What did she tell you the night she met him?", photo: pic("candid-ethiopian-bride-getting-ready.jpg") },
-      { who: "His best man", question: "When did you know he was serious about her?", photo: pic("candid-groomsmen-laughing.jpg") },
-      { who: "The bridesmaids", question: "What's the story she'd never let you tell?", photo: pic("candid-bride-bridesmaid-laughing.jpg") },
-      { who: "Childhood friends", question: "What did she want to be when she grew up?", photo: pic("guests-habesha-women-laughing.jpg") },
-      { who: "University friends", question: "Who noticed first, you or them?", photo: pic("guests-east-african-wedding-arrival.jpg") },
+      { who: "Her sister", question: "What did she tell you the night she met him?", photo: pic("norey-podcast-gold-shawl.jpg") },
+      { who: "His best man", question: "When did you know he was serious about her?", photo: pic("norey-podcast-cream-suit.jpg") },
+      { who: "The bridesmaids", question: "What's the story she'd never let you tell?", photo: pic("norey-podcast-cape-dress.jpg") },
+      { who: "Childhood friends", question: "What did she want to be when she grew up?", photo: pic("norey-podcast-friends-sage.jpg") },
+      { who: "University friends", question: "Who noticed first, you or them?", photo: pic("norey-podcast-four-guests.jpg") },
     ],
   },
   how: {
     eyebrow: "How it works",
-    title: "Easy for you. Unforgettable for them.",
+    title: "The experience.",
     steps: [
-      { title: "We plan the questions.", body: "A short call to choose who sits down and what they are asked.", photo: pic("podcast-mic-notebook-detail.jpg") },
-      { title: "We set up at your venue.", body: "Cameras and studio microphones in a quiet corner, ready before guests arrive.", photo: pic("podcast-mic-outdoors-lake.jpg") },
-      { title: "Your people sit down.", body: "{recordingRange} of easy, unscripted conversation.", photo: pic("podcast-two-women-mics-botanical.jpg") },
-      { title: "We edit and deliver.", body: "Your episode, short clips and the full recordings.", photo: pic("candid-bride-joy-reception-bw.jpg") },
+      { title: "We plan the questions.", body: "A short call to choose who sits down and what they are asked.", photo: pic("norey-podcast-mugs.jpg") },
+      { title: "We set up at your venue.", body: "We bring a unique podcast setup to your venue, ready before guests arrive.", photo: pic("norey-podcast-garden-guests.jpg") },
+      { title: "Your people sit down.", body: "{recordingRange} of fun, spontaneous and heartfelt conversation.", photo: pic("norey-podcast-two-women-white.jpg") },
+      { title: "We edit and deliver.", body: "A professionally produced episode, short clips and the full recordings.", photo: pic("norey-podcast-ponytail.jpg") },
     ],
   },
   keep: {
-    eyebrow: "What you keep",
-    title: "Long after the flowers are gone.",
-    episode: { title: "The episode", body: "Every conversation, edited into one film.", photo: pic("podcast-event-interview-handheld-mic.jpg") },
-    clips: { title: "Short clips", body: "Ready for Instagram, TikTok and Telegram.", photo: pic("couple-ethiopian-embrace-crown.jpg") },
-    sound: { title: "Studio sound", body: "Professional microphones on every voice." },
+    eyebrow: "What we deliver",
+    title: "Stories, beautifully kept.",
+    episode: { title: "The episode", body: "A beautifully edited wedding podcast episode capturing the most memorable conversations.", photo: pic("norey-podcast-four-guests.jpg") },
+    clips: { title: "Short clips", body: "Ready for Instagram, TikTok and Telegram.", photo: pic("norey-podcast-cape-dress.jpg") },
+    sound: { title: "Audio & video", body: "High-quality recording, professional editing and polished visual presentation." },
     gallery: {
       title: "Private gallery",
-      body: "One link for family near and far.",
-      photos: [pic("detail-ethiopian-bride-henna-hands.jpg"), pic("ceremony-habesha-ring-exchange.jpg"), pic("detail-habesha-hands-rings-gold.jpg")],
+      body: "A private branded digital gallery for family near and far.",
+      photos: [pic("norey-podcast-friends-sage.jpg"), pic("norey-podcast-cream-suit.jpg"), pic("norey-podcast-garden-guests.jpg")],
     },
-    drive: { title: "Your names on it.", body: "{namesPackages} arrives on a flash drive made for the two of you.", sampleNames: "Selam & Dawit" },
+    drive: { title: "Your names on it.", body: "Memories to keep forever. {namesPackages} arrives on a flash drive made for the two of you.", sampleNames: "Selam & Dawit" },
   },
   packagesSection: {
-    eyebrow: "Packages",
-    title: "Pick your story.",
+    eyebrow: "Pricing",
+    title: "Our packages.",
     note: "Prices in Ethiopian birr. Need more time? Additional coverage is available on request.",
   },
   planners: {
-    eyebrow: "For wedding planners",
-    title: "Give your couples something new.",
-    sub: "A storytelling moment for your weddings, and clips that show off your work.",
+    eyebrow: "Why collaborate with us",
+    title: "Make every wedding a story worth telling.",
+    sub: "Add a unique entertainment experience to the weddings you plan.",
     perks: [
-      { lead: "Something new for your couples.", rest: "A part of the day no other wedding has." },
-      { lead: "Clips that show your work.", rest: "Shareable films from the weddings you planned." },
-      { lead: "Guests become part of it.", rest: "Families and friends join in, not just watch." },
+      { lead: "Memories couples keep.", rest: "Give couples a meaningful collection of memories." },
+      { lead: "Content worth sharing.", rest: "Create engaging social media content from every wedding." },
+      { lead: "Your work, shown.", rest: "Showcase the creativity and effort behind each wedding." },
+      { lead: "Guests become part of it.", rest: "Give guests an opportunity to become part of something memorable." },
     ],
-    button: "Work with us",
-    photo: pic("venue-reception-golden-hour.jpg"),
+    button: "Let's collaborate",
+    photo: pic("norey-podcast-garden-guests.jpg"),
   },
   faq: {
     eyebrow: "Questions",
@@ -180,7 +203,7 @@ export const defaultContent = (pic: (file: string) => string | null): AllContent
       { q: "Can we add more recording time?", a: "Yes, additional coverage is available on request. Tell us when you book." },
     ],
   },
-  final: { title: "Let's make your wedding a story worth telling.", body: "The wedding lasts a day. The stories deserve to last forever." },
+  final: { title: "Let's make every wedding a story worth telling.", body: "The best memories aren't always captured in photographs. Some are found in the stories people tell." },
   contact: {
     phone: "+251941336332",
     email: "yerondhaba@gmail.com",
@@ -191,7 +214,7 @@ export const defaultContent = (pic: (file: string) => string | null): AllContent
     place: "Addis Ababa, Ethiopia",
   },
   footer: {
-    note: "Prices are in Ethiopian birr. Additional coverage is available on request. Some photos are stand-ins until our own wedding photos are added.",
+    note: "Because the wedding may last a day, but the stories deserve to last forever. Prices are in Ethiopian birr; additional coverage is available on request.",
   },
   booking: {
     dailyCapacity: 1,

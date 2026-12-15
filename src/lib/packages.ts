@@ -149,7 +149,7 @@ export const compareRows = (all: PackageFacts[]): CompareRow[] => {
   ];
 };
 
-/** Names joined for prose: ["Hubii"] → "Hubii", ["Hubii","Labata"] → "Hubii and Labata". */
+/** Names joined for prose: ["Hubi"] → "Hubi", ["Hubi","Labata"] → "Hubi and Labata". */
 export const joinNames = (names: string[]): string =>
   names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
@@ -157,7 +157,7 @@ export const joinNames = (names: string[]): string =>
    facts so the words follow any change Yeron makes in the admin. */
 export const TEXT_TOKENS = {
   "{recordingRange}": "shortest to longest recording time, e.g. “45 minutes to 2 hours”",
-  "{galleryPackages}": "packages with a private gallery, e.g. “Hubii and Labata”",
+  "{galleryPackages}": "packages with a private gallery, e.g. “Hubi and Labata”",
   "{namesPackages}": "packages whose flash drive carries the couple's names, e.g. “Labata”",
 } as const;
 

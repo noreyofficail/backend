@@ -18,6 +18,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
+    "db:own-photos": "tsx scripts/use-own-photos.ts",
     "storage:setup": "tsx scripts/setup-storage.ts",
     "setup": "docker compose up -d --wait && npm run db:migrate && npm run storage:setup && npm run db:seed",
     "admin:create": "tsx scripts/create-admin.ts"
